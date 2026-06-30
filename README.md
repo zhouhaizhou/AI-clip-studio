@@ -59,6 +59,29 @@ ACS_RUN_WHISPER=1 .venv/bin/python -m pytest tests/test_whisper_provider.py -q
 
 > 需真实中文人声素材才能得到有意义的转写质量；合成样本无人声，仅验证链路结构。
 
+## 真实 Claude 高光/打包
+
+默认 mock。启用真实 Claude（官方 anthropic SDK）：
+
+```bash
+.venv/bin/pip install -e '.[llm]'
+export ANTHROPIC_API_KEY=sk-ant-...
+export ACS_HIGHLIGHT_PROVIDER=claude
+export ACS_PACKAGING_PROVIDER=claude
+```
+
+默认 model `claude-opus-4-8`，结构化输出经 JSON schema 约束 + adaptive thinking，schema 不过自动重试一次；每次调用记 token 与成本（`acs_prompt_runs`）。
+
+## 离线评测
+
+```bash
+.venv/bin/python -m evals.gate evals/dataset/samples
+```
+
+指标 Acceptance@10 / Recall@10 / UsefulClipsPerHour / BoundaryDelta，低于门槛退出码非 0。
+样本目录每条放 `source_meta.json` / `human_highlights.json` / `ai_highlights.json`。当前为 1 条合成样本占位；
+真实 10 条中文样本（5 口播 + 3 访谈 + 2 直播）需补真实素材 + 人工标注，才能得到有意义的 Acceptance@10。
+
 ## 测试
 
 ```bash
