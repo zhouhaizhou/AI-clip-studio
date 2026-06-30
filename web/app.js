@@ -73,6 +73,29 @@ async function openTask(id) {
       };
       div.appendChild(p);
     }
+    // 起止点微调（秒）+ 增量重渲
+    const edit = document.createElement("div");
+    edit.className = "edit";
+    const ss = document.createElement("input");
+    ss.type = "number"; ss.value = Math.round((s.start_ms || 0) / 1000); ss.title = "起(秒)"; ss.style.width = "64px";
+    const ee = document.createElement("input");
+    ee.type = "number"; ee.value = Math.round((s.end_ms || 0) / 1000); ee.title = "止(秒)"; ee.style.width = "64px";
+    const save = document.createElement("button");
+    save.textContent = "保存并重渲";
+    save.onclick = async () => {
+      await fetch(`${API}/segments/${s.id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ start_ms: Number(ss.value) * 1000, end_ms: Number(ee.value) * 1000 }),
+      });
+      if (a) {
+        const rr = await jpost(`${API}/assets/${a.id}/rerender`, {});
+        if (rr.previewUrl) document.getElementById("preview").src = rr.previewUrl + "?t=" + Date.now();
+      }
+      await emit("clip_trimmed", { taskId: id, segmentId: s.id });
+      openTask(id);
+    };
+    edit.appendChild(ss); edit.appendChild(ee); edit.appendChild(save);
+    div.appendChild(edit);
     box.appendChild(div);
   });
 }

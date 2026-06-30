@@ -59,6 +59,13 @@ ACS_RUN_WHISPER=1 .venv/bin/python -m pytest tests/test_whisper_provider.py -q
 
 > 需真实中文人声素材才能得到有意义的转写质量；合成样本无人声，仅验证链路结构。
 
+## 审核台编辑闭环（增量重渲）
+
+- 改起止点（审核台输入秒 → 保存并重渲）：只重切当前 clip，不重跑 ASR/高光。
+- 改字幕：`PATCH /api/clips/assets/{id}/subtitle {vtt}` 只重写该 clip 字幕 sidecar。
+- 改标题/Hook：`PATCH /api/clips/segments/{id}` 只改元数据，不重渲。
+- 编辑动作写入埋点：`clip_trimmed` / `subtitle_edited` / `title_edited` / `hook_edited`（BoundaryDelta、SubtitleEditRate 的输入）。
+
 ## 真实 Claude 高光/打包
 
 默认 mock。启用真实 Claude（官方 anthropic SDK）：
