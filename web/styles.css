@@ -1,0 +1,24 @@
+body { font-family: system-ui, "PingFang SC", sans-serif; margin: 0; color: #1c1c1e; background: #f5f5f7; }
+header { padding: 16px 24px; background: #fff; border-bottom: 1px solid #e5e5ea; }
+header h1 { margin: 0; font-size: 20px; }
+header .sub { margin: 4px 0 10px; color: #6e6e73; font-size: 13px; }
+#create-form input { padding: 6px 10px; border: 1px solid #d2d2d7; border-radius: 6px; }
+main { display: flex; gap: 16px; padding: 16px 24px; align-items: flex-start; }
+#tasks { width: 280px; flex: none; }
+#task-list { list-style: none; padding: 0; margin: 0; }
+#task-list li { padding: 8px 10px; background: #fff; border: 1px solid #e5e5ea; border-radius: 8px; margin-bottom: 6px; cursor: pointer; font-size: 13px; }
+#task-list li.active { border-color: #0a84ff; box-shadow: 0 0 0 1px #0a84ff; }
+#detail { flex: 1; display: flex; gap: 16px; }
+#segments { flex: 1; }
+.hint { color: #8e8e93; font-size: 13px; }
+.seg { background: #fff; border: 1px solid #e5e5ea; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+.seg .hook { color: #1c1c1e; margin: 4px 0; font-size: 13px; }
+.seg small { color: #6e6e73; }
+.seg .risk { color: #c0392b; font-size: 12px; margin-top: 4px; }
+.seg.status-kept { border-color: #34c759; }
+.seg.status-rejected { opacity: .55; }
+.badge { font-size: 11px; background: #eef; border-radius: 4px; padding: 1px 6px; color: #3a3a99; }
+button { cursor: pointer; border: 1px solid #0a84ff; background: #0a84ff; color: #fff; border-radius: 6px; padding: 4px 12px; margin: 6px 8px 0 0; font-size: 13px; }
+button.ghost { background: #fff; color: #0a84ff; }
+button:hover { opacity: .9; }
+#player video { background: #000; border-radius: 8px; }

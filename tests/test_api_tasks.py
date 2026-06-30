@@ -32,3 +32,10 @@ def test_cancel_queued_task(tmp_path, monkeypatch):
     r = c.post(f"/api/clips/tasks/{tid}/cancel")
     assert r.status_code == 200
     assert c.get(f"/api/clips/tasks/{tid}").json()["status"] == "cancelled"
+
+
+def test_index_served(tmp_path, monkeypatch):
+    c = make_client(tmp_path, monkeypatch)
+    r = c.get("/")
+    assert r.status_code == 200
+    assert "AI Clip Studio" in r.text
