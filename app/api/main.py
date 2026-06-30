@@ -48,9 +48,11 @@ def create_app() -> FastAPI:
     def styles_css():
         return FileResponse(os.path.join(ROOT, "web", "styles.css"), media_type="text/css")
 
-    from app.api import tasks, uploads
+    from app.api import tasks, uploads, review, metrics
     app.include_router(tasks.router)
     app.include_router(uploads.router)
+    app.include_router(review.router)
+    app.include_router(metrics.router)
     return app
 
 
