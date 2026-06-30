@@ -155,6 +155,47 @@ def rerender(asset_id: str):
     return {"ok": True, "status": "preview_ready", "previewUrl": storage.public_url(preview_key)}
 
 
+def _export_asset(repo, storage, asset):
+    seg = repo.get_segment(asset["segment_id"])
+    task = repo.get_task(asset["task_id"])
+    if not seg or not task:
+        return None
+    repo.update_asset(asset["id"], status="exporting")
+    final_key, _ = clip_render.render_asset_final(storage, task["source_path"], task["id"], seg, asset)
+    repo.update_asset(asset["id"], status="exported", final_path=final_key)
+    repo.record_event("clip_exported", task_id=task["id"], segment_id=seg["id"], asset_id=asset["id"])
+    repo.record_audit("export", task_id=task["id"], payload={"asset_id": asset["id"]})
+    return storage.public_url(final_key)
+
+
+@router.post("/assets/{asset_id}/export")
+def export_asset(asset_id: str):
+    repo, storage = _repo()
+    asset = repo.get_asset(asset_id)
+    if not asset:
+        raise HTTPException(404, "asset not found")
+    try:
+        url = _export_asset(repo, storage, asset)
+    except AcsError as e:
+        repo.update_asset(asset_id, status="render_failed")
+        raise HTTPException(400, e.code)
+    if not url:
+        raise HTTPException(404, "segment/task not found")
+    return {"ok": True, "status": "exported", "finalUrl": url}
+
+
+@router.post("/tasks/{task_id}/export")
+def export_task(task_id: str):
+    repo, storage = _repo()
+    out = []
+    for a in repo.list_assets(task_id):
+        if a["status"] == "kept":
+            url = _export_asset(repo, storage, a)
+            if url:
+                out.append({"asset_id": a["id"], "finalUrl": url})
+    return {"ok": True, "exported": out}
+
+
 class SubtitleEdit(BaseModel):
     vtt: str
 
