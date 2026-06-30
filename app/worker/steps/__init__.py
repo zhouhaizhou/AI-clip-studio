@@ -68,8 +68,14 @@ def analyze_highlights(ctx):
                            [c.model_dump() for c in cands])
     for c in cands:
         ctx.repo.create_segment(ctx.task_id, c)
-    ctx.repo.record_prompt_run(ctx.task_id, "analyze_highlights", hp.name, "mock",
-                               hp.prompt_version, None, None, None, 0.0)
+    from app.core import pricing
+    usage = getattr(hp, "last_usage", None)
+    in_tok = usage.get("input_tokens") if usage else None
+    out_tok = usage.get("output_tokens") if usage else None
+    model = getattr(hp, "model", "mock")
+    ctx.repo.record_prompt_run(ctx.task_id, "analyze_highlights", hp.name, model,
+                               hp.prompt_version, None, in_tok, out_tok,
+                               pricing.cost(model, in_tok, out_tok))
 
 
 # ---- second half: visual → drafts → subtitles → render → quality → persist ----

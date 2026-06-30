@@ -10,6 +10,17 @@ def get_providers(config) -> dict:
         asr = WhisperAsr(getattr(config, "whisper_model_size", "base"))
     else:
         asr = MockAsr()
-    highlight = {"mock": MockHighlight}.get(config.highlight_provider, MockHighlight)()
-    packaging = {"mock": MockPackaging}.get(config.packaging_provider, MockPackaging)()
+
+    if config.highlight_provider == "claude":
+        from app.worker.providers.claude_highlight import ClaudeHighlight
+        highlight = ClaudeHighlight()
+    else:
+        highlight = MockHighlight()
+
+    if config.packaging_provider == "claude":
+        from app.worker.providers.claude_packaging import ClaudePackaging
+        packaging = ClaudePackaging()
+    else:
+        packaging = MockPackaging()
+
     return {"asr": asr, "highlight": highlight, "packaging": packaging, "crop": CenterCrop()}
