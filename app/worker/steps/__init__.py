@@ -70,3 +70,67 @@ def analyze_highlights(ctx):
         ctx.repo.create_segment(ctx.task_id, c)
     ctx.repo.record_prompt_run(ctx.task_id, "analyze_highlights", hp.name, "mock",
                                hp.prompt_version, None, None, None, 0.0)
+
+
+# ---- second half: visual → drafts → subtitles → render → quality → persist ----
+
+def analyze_visual_track(ctx):
+    crop = ctx.providers["crop"]
+    segs = ctx.repo.list_segments(ctx.task_id)
+    clips = [{"id": s["id"], "start_ms": s["start_ms"], "end_ms": s["end_ms"]} for s in segs]
+    cfg = crop.analyze(ctx.task["source_path"], clips, "9:16")
+    ctx.storage.write_json(_k(ctx, "artifacts", "visual_track.json"), cfg)
+
+
+def build_clip_drafts(ctx):
+    target_durs = _json.loads(ctx.task["target_durations_json"])
+    for s in ctx.repo.list_segments(ctx.task_id):
+        for d in target_durs:
+            ctx.repo.create_asset(ctx.task_id, s["id"], d, "9:16", "zh-CN")
+
+
+def build_subtitles(ctx):
+    seg_by_id = {s["id"]: s for s in ctx.repo.list_segments(ctx.task_id)}
+    for a in ctx.repo.list_assets(ctx.task_id):
+        s = seg_by_id[a["segment_id"]]
+        vtt = subtitles.build_clip_vtt(ctx.transcript, s["start_ms"], s["end_ms"])
+        key = _k(ctx, "clips", f'{a["segment_id"]}_{a["duration"]}.vtt')
+        ctx.storage.write_text(key, vtt)
+        ctx.repo.update_asset(a["id"], subtitle_path=key)
+
+
+def render_clip_previews(ctx):
+    seg_by_id = {s["id"]: s for s in ctx.repo.list_segments(ctx.task_id)}
+    for a in ctx.repo.list_assets(ctx.task_id):
+        s = seg_by_id[a["segment_id"]]
+        end = min(s["end_ms"], s["start_ms"] + a["duration"] * 1000)
+        out_key = _k(ctx, "clips", f'{a["segment_id"]}_{a["duration"]}_9x16.mp4')
+        out_path = ctx.storage.path(out_key)
+        ctx.repo.update_asset(a["id"], status="preview_rendering")
+        try:
+            ffmpeg.cut_clip(ctx.task["source_path"], s["start_ms"], end, out_path,
+                            width=540, height=960)
+            ctx.repo.update_asset(a["id"], status="preview_ready", preview_path=out_key)
+        except AcsError as e:
+            ctx.repo.update_asset(a["id"], status="render_failed")
+            ctx.repo.record_step_run(ctx.task_id, "render_clip_previews", "failed",
+                                     time.time(), time.time(), error_type=e.code,
+                                     error_message=e.message)
+
+
+def quality_check(ctx):
+    issues = []
+    for a in ctx.repo.list_assets(ctx.task_id):
+        if a["status"] != "preview_ready" or not a.get("preview_path"):
+            issues.append(QualityIssue(level="error", code="RENDER_FAILED",
+                          message="预览未生成", asset_id=a["id"]))
+            continue
+        if not ctx.storage.exists(a["preview_path"]):
+            issues.append(QualityIssue(level="error", code="RENDER_FAILED",
+                          message="预览文件缺失", asset_id=a["id"]))
+    report = QualityReport(issues=issues, ok=not any(i.level == "error" for i in issues))
+    ctx.storage.write_json(_k(ctx, "quality.json"), report.model_dump())
+
+
+def persist_assets(ctx):
+    ctx.repo.set_phase(ctx.task_id, "ready_for_review")

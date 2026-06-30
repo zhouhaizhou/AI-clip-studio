@@ -31,3 +31,16 @@ def test_first_half_produces_artifacts(tmp_path):
     hi = ctx.storage.read_json(ctx.storage.key("tasks", ctx.task_id, "artifacts", "highlights.json"))
     assert len(hi) >= 1
     assert len(ctx.repo.list_segments(ctx.task_id)) == len(hi)
+
+
+def test_full_pipeline_produces_preview_and_quality(tmp_path):
+    ctx = build_ctx(tmp_path)
+    pipeline.run_pipeline(ctx)
+    assets = ctx.repo.list_assets(ctx.task_id)
+    assert len(assets) >= 1
+    ready = [a for a in assets if a["status"] == "preview_ready"]
+    assert ready, "至少一个预览就绪"
+    pv = ready[0]["preview_path"]
+    assert ctx.storage.exists(pv)
+    assert os.path.getsize(ctx.storage.path(pv)) > 0
+    assert ctx.storage.exists(ctx.storage.key("tasks", ctx.task_id, "quality.json"))
