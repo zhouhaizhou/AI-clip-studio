@@ -54,11 +54,22 @@ def patch_segment(seg_id: str, body: PatchSegment):
     fields = {k: v for k, v in body.model_dump().items() if v is not None}
     if not fields:
         raise HTTPException(400, "no fields")
+    old = repo.get_segment(seg_id)
     repo.update_segment_fields(seg_id, status="edited", **fields)
     seg = repo.get_segment(seg_id)
     repo.record_audit("edit_segment", task_id=seg["task_id"] if seg else None, payload=fields)
     if "title" in fields and seg:
         repo.record_event("title_edited", task_id=seg["task_id"], segment_id=seg_id)
+    if "hook" in fields and seg:
+        repo.record_event("hook_edited", task_id=seg["task_id"], segment_id=seg_id)
+    if ("start_ms" in fields or "end_ms" in fields) and seg:
+        for a in repo.list_assets(seg["task_id"]):
+            if a["segment_id"] == seg_id:
+                repo.update_asset(a["id"], status="edited")
+        repo.record_event(
+            "clip_trimmed", task_id=seg["task_id"], segment_id=seg_id,
+            payload={"old": {"start_ms": old["start_ms"], "end_ms": old["end_ms"]} if old else {},
+                     "new": {"start_ms": seg["start_ms"], "end_ms": seg["end_ms"]}})
     return {"ok": True}
 
 
@@ -109,3 +120,57 @@ def summary():
     counts = {r["event"]: r["c"] for r in rows}
     return {"kept": counts.get("clip_kept", 0), "rejected": counts.get("clip_rejected", 0),
             "events": counts}
+
+
+from app.core import clip_render
+from app.core.errors import AcsError
+from app.core.schemas import Transcript
+
+
+@router.post("/assets/{asset_id}/rerender")
+def rerender(asset_id: str):
+    repo, storage = _repo()
+    asset = repo.get_asset(asset_id)
+    if not asset:
+        raise HTTPException(404, "asset not found")
+    seg = repo.get_segment(asset["segment_id"])
+    task = repo.get_task(asset["task_id"])
+    if not seg or not task:
+        raise HTTPException(404, "segment/task not found")
+    transcript = None
+    tkey = storage.key("tasks", task["id"], "artifacts", "transcript.json")
+    if storage.exists(tkey):
+        transcript = Transcript.model_validate(storage.read_json(tkey))
+    repo.update_asset(asset_id, status="preview_rendering")
+    try:
+        preview_key, sub_key = clip_render.render_asset_preview(
+            storage, task["source_path"], task["id"], seg, asset, transcript=transcript)
+    except AcsError as e:
+        repo.update_asset(asset_id, status="render_failed")
+        raise HTTPException(400, e.code)
+    repo.update_asset(asset_id, status="preview_ready", preview_path=preview_key,
+                      **({"subtitle_path": sub_key} if sub_key else {}))
+    repo.record_event("preview_rendered", task_id=task["id"], segment_id=seg["id"], asset_id=asset_id)
+    repo.record_audit("edit_boundary", task_id=task["id"], payload={"asset_id": asset_id})
+    return {"ok": True, "status": "preview_ready", "previewUrl": storage.public_url(preview_key)}
+
+
+class SubtitleEdit(BaseModel):
+    vtt: str
+
+
+@router.patch("/assets/{asset_id}/subtitle")
+def edit_subtitle(asset_id: str, body: SubtitleEdit):
+    repo, storage = _repo()
+    asset = repo.get_asset(asset_id)
+    if not asset:
+        raise HTTPException(404, "asset not found")
+    key = storage.key("tasks", asset["task_id"], "clips",
+                      f'{asset["segment_id"]}_{asset["duration"]}.vtt')
+    old = storage.read_text(key) if storage.exists(key) else ""
+    storage.write_text(key, body.vtt)
+    repo.update_asset(asset_id, status="edited", subtitle_path=key)
+    repo.record_event("subtitle_edited", task_id=asset["task_id"], segment_id=asset["segment_id"],
+                      asset_id=asset_id,
+                      payload={"changed_chars": abs(len(body.vtt) - len(old)), "total_chars": len(body.vtt)})
+    return {"ok": True}
