@@ -40,6 +40,25 @@ bash scripts/worker-once.sh     # 另开终端：处理一条任务后退出
 
 > API 与 worker 必须指向同一套 `ACS_DB_PATH` / `ACS_STORAGE_DIR`（脚本已统一固定到仓库根的 `data/` 与 `storage/`）。
 
+## 真实中文 ASR（faster-whisper）
+
+默认 `ACS_ASR_PROVIDER=mock`（零依赖）。启用真实 ASR：
+
+```bash
+.venv/bin/pip install -e '.[asr]'           # 安装 faster-whisper
+export ACS_ASR_PROVIDER=whisper
+export ACS_WHISPER_MODEL=base                # tiny/base/small/medium/large-v3
+bash scripts/dev.sh                          # worker 选用 WhisperAsr
+```
+
+首次运行会下载模型权重。真实模型集成测试：
+
+```bash
+ACS_RUN_WHISPER=1 .venv/bin/python -m pytest tests/test_whisper_provider.py -q
+```
+
+> 需真实中文人声素材才能得到有意义的转写质量；合成样本无人声，仅验证链路结构。
+
 ## 测试
 
 ```bash
