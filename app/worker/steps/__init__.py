@@ -106,17 +106,15 @@ def build_subtitles(ctx):
 
 
 def render_clip_previews(ctx):
+    from app.core import clip_render
     seg_by_id = {s["id"]: s for s in ctx.repo.list_segments(ctx.task_id)}
     for a in ctx.repo.list_assets(ctx.task_id):
         s = seg_by_id[a["segment_id"]]
-        end = min(s["end_ms"], s["start_ms"] + a["duration"] * 1000)
-        out_key = _k(ctx, "clips", f'{a["segment_id"]}_{a["duration"]}_9x16.mp4')
-        out_path = ctx.storage.path(out_key)
         ctx.repo.update_asset(a["id"], status="preview_rendering")
         try:
-            ffmpeg.cut_clip(ctx.task["source_path"], s["start_ms"], end, out_path,
-                            width=540, height=960)
-            ctx.repo.update_asset(a["id"], status="preview_ready", preview_path=out_key)
+            preview_key, _ = clip_render.render_asset_preview(
+                ctx.storage, ctx.task["source_path"], ctx.task_id, s, a, transcript=None)
+            ctx.repo.update_asset(a["id"], status="preview_ready", preview_path=preview_key)
         except AcsError as e:
             ctx.repo.update_asset(a["id"], status="render_failed")
             ctx.repo.record_step_run(ctx.task_id, "render_clip_previews", "failed",
