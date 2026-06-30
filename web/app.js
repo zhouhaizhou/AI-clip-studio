@@ -96,6 +96,17 @@ async function openTask(id) {
     };
     edit.appendChild(ss); edit.appendChild(ee); edit.appendChild(save);
     div.appendChild(edit);
+    const exp = document.createElement("button");
+    exp.textContent = "导出1080";
+    exp.className = "ghost";
+    exp.onclick = async () => {
+      if (!a) return;
+      const r = await jpost(`${API}/assets/${a.id}/export`, {});
+      if (r.finalUrl) window.open(r.finalUrl, "_blank");
+      await emit("clip_exported", { taskId: id, segmentId: s.id });
+      openTask(id);
+    };
+    div.appendChild(exp);
     box.appendChild(div);
   });
 }

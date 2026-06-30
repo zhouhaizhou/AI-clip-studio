@@ -59,6 +59,13 @@ ACS_RUN_WHISPER=1 .venv/bin/python -m pytest tests/test_whisper_provider.py -q
 
 > 需真实中文人声素材才能得到有意义的转写质量；合成样本无人声，仅验证链路结构。
 
+## 导出分离 / 成本台账 / Beta 限额
+
+- 预览默认低清 540x960；`POST /api/clips/assets/{id}/export` 才生成 1080x1920 final（`_final.mp4`），轻微编辑不触发全量重跑。
+- 批量导出：`POST /api/clips/tasks/{id}/export` 只处理 `kept`。
+- 成本台账：`GET /api/clips/tasks/{id}/cost`（源分钟/LLM成本/渲染秒）、`GET /api/clips/analytics/cost`（聚合）。
+- Free/Beta 限额：`ACS_BETA_MAX_TASKS`（默认 0=不限）超限建任务返回 429；单视频时长上限沿用 `ACS_MAX_INPUT_SECONDS`（超限 `INPUT_TOO_LONG`）。
+
 ## 审核台编辑闭环（增量重渲）
 
 - 改起止点（审核台输入秒 → 保存并重渲）：只重切当前 clip，不重跑 ASR/高光。
