@@ -1,0 +1,27 @@
+import os
+from dataclasses import dataclass
+
+
+@dataclass
+class Config:
+    db_path: str
+    storage_dir: str
+    asr_provider: str
+    highlight_provider: str
+    packaging_provider: str
+    max_input_seconds: int
+    max_input_bytes: int
+    allowed_exts: tuple
+
+
+def load_config() -> Config:
+    return Config(
+        db_path=os.environ.get("ACS_DB_PATH", "data/acs.db"),
+        storage_dir=os.environ.get("ACS_STORAGE_DIR", "storage"),
+        asr_provider=os.environ.get("ACS_ASR_PROVIDER", "mock"),
+        highlight_provider=os.environ.get("ACS_HIGHLIGHT_PROVIDER", "mock"),
+        packaging_provider=os.environ.get("ACS_PACKAGING_PROVIDER", "mock"),
+        max_input_seconds=int(os.environ.get("ACS_MAX_INPUT_SECONDS", "7200")),
+        max_input_bytes=int(os.environ.get("ACS_MAX_INPUT_BYTES", str(2 * 1024 ** 3))),
+        allowed_exts=(".mp4", ".mov"),
+    )
