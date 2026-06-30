@@ -12,6 +12,7 @@ class Config:
     max_input_seconds: int
     max_input_bytes: int
     allowed_exts: tuple
+    whisper_model_size: str
 
 
 def load_config() -> Config:
@@ -24,4 +25,5 @@ def load_config() -> Config:
         max_input_seconds=int(os.environ.get("ACS_MAX_INPUT_SECONDS", "7200")),
         max_input_bytes=int(os.environ.get("ACS_MAX_INPUT_BYTES", str(2 * 1024 ** 3))),
         allowed_exts=(".mp4", ".mov"),
+        whisper_model_size=os.environ.get("ACS_WHISPER_MODEL", "base"),
     )

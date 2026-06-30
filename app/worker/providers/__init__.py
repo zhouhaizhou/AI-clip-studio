@@ -5,7 +5,11 @@ from app.worker.providers.crop import CenterCrop
 
 
 def get_providers(config) -> dict:
-    asr = {"mock": MockAsr}.get(config.asr_provider, MockAsr)()
+    if config.asr_provider == "whisper":
+        from app.worker.providers.whisper import WhisperAsr
+        asr = WhisperAsr(getattr(config, "whisper_model_size", "base"))
+    else:
+        asr = MockAsr()
     highlight = {"mock": MockHighlight}.get(config.highlight_provider, MockHighlight)()
     packaging = {"mock": MockPackaging}.get(config.packaging_provider, MockPackaging)()
     return {"asr": asr, "highlight": highlight, "packaging": packaging, "crop": CenterCrop()}
