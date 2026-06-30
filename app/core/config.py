@@ -14,6 +14,7 @@ class Config:
     allowed_exts: tuple
     whisper_model_size: str
     beta_max_tasks: int
+    max_attempts: int
 
 
 def load_config() -> Config:
@@ -28,4 +29,5 @@ def load_config() -> Config:
         allowed_exts=(".mp4", ".mov"),
         whisper_model_size=os.environ.get("ACS_WHISPER_MODEL", "base"),
         beta_max_tasks=int(os.environ.get("ACS_BETA_MAX_TASKS", "0")),
+        max_attempts=int(os.environ.get("ACS_MAX_ATTEMPTS", "3")),
     )

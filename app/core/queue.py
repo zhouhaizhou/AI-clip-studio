@@ -64,11 +64,26 @@ def is_cancelled(conn, task_id) -> bool:
     return r["status"] == "cancelled" or r["phase"] == "cancel_requested"
 
 
-def reclaim_expired(conn, now=None) -> int:
+def reclaim_expired(conn, now=None, max_attempts: int = 3) -> dict:
     now = now if now is not None else time.time()
-    cur = conn.execute(
-        "UPDATE acs_tasks SET status='queued', lease_owner=NULL, lease_expires_at=NULL, updated_at=? "
+    expired = conn.execute(
+        "SELECT id, attempts FROM acs_tasks "
         "WHERE status='running' AND lease_expires_at IS NOT NULL AND lease_expires_at < ?",
-        (now, now))
+        (now,)).fetchall()
+    requeued = deadlettered = 0
+    for row in expired:
+        if row["attempts"] >= max_attempts:
+            conn.execute(
+                "UPDATE acs_tasks SET status='failed', error_type='LEASE_EXPIRED', "
+                "error_message='lease expired, max attempts reached', "
+                "lease_owner=NULL, lease_expires_at=NULL, updated_at=? "
+                "WHERE id=? AND status='running'", (now, row["id"]))
+            deadlettered += 1
+        else:
+            conn.execute(
+                "UPDATE acs_tasks SET status='queued', lease_owner=NULL, "
+                "lease_expires_at=NULL, updated_at=? WHERE id=? AND status='running'",
+                (now, row["id"]))
+            requeued += 1
     conn.commit()
-    return cur.rowcount
+    return {"requeued": requeued, "deadlettered": deadlettered}

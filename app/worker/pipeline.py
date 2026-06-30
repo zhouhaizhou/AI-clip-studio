@@ -24,6 +24,7 @@ class Ctx:
 def _step(ctx: Ctx, name: str, phase: str, fn):
     if queue.is_cancelled(ctx.repo.conn, ctx.task_id):
         raise AcsError("TASK_CANCELLED")
+    queue.heartbeat(ctx.repo.conn, ctx.task_id, ctx.owner)
     ctx.repo.set_phase(ctx.task_id, phase)
     started = time.time()
     try:

@@ -39,5 +39,5 @@ def test_reclaim_expired(tmp_path):
     tid = repo.create_task(source_path="x.mp4")
     queue.claim_next(conn, "w1", lease_seconds=0)
     time.sleep(0.01)
-    assert queue.reclaim_expired(conn) == 1
+    assert queue.reclaim_expired(conn)["requeued"] == 1
     assert repo.get_task(tid)["status"] == "queued"

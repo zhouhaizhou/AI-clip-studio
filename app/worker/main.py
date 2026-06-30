@@ -37,7 +37,7 @@ def run(once: bool = False):
     db.migrate(conn)
     owner = f"worker-{int(time.time())}"
     while True:
-        queue.reclaim_expired(conn)
+        queue.reclaim_expired(conn, max_attempts=config.max_attempts)
         done = process_one(conn, config, owner)
         if once:
             return
