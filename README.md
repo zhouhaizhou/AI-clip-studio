@@ -1,0 +1,52 @@
+# AI Clip Studio
+
+中文知识口播/访谈长视频 → AI 高光短视频草稿 → 审核保留/导出。
+
+定位与方案见 [docs/](docs/)（中文编号主线 `00–07`）；本仓库 Phase 0 实现设计见
+[docs/superpowers/specs/2026-06-30-ai-clip-studio-phase0-design.md](docs/superpowers/specs/2026-06-30-ai-clip-studio-phase0-design.md)。
+
+当前进度：**Deliverable 1 薄垂直切片**——端到端可跑（建任务 → ASR/高光/打包 mock
+→ 真实 ffmpeg 切片+9:16 低清预览 → 质检 → 审核台保留/删除 → 行为埋点），smoke 全绿。
+
+## 架构
+
+- API：FastAPI（薄；建任务/列表/详情/上传/审核/埋点 + 静态托管审核台）
+- Worker：独立 Python 进程，轮询 SQLite 队列（CAS/lease 认领）执行 pipeline
+- 存储：本地 `storage/`，经 StorageAdapter 生成 key
+- Provider：ASR/高光/打包走 mock（统一 adapter，真实实现后续接入）；ffmpeg 真实执行
+
+## 运行环境
+
+- Python ≥ 3.9
+- ffmpeg / ffprobe 在 PATH 中
+
+## 快速开始
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -e '.[dev]'
+bash scripts/check-env.sh
+bash scripts/smoke.sh           # 端到端冒烟（mock 驱动 + 真实 ffmpeg），输出 SMOKE PASS ✅
+```
+
+## 分开运行
+
+```bash
+bash scripts/dev.sh             # 起 API（默认 :8788），根路径即审核台
+bash scripts/worker-once.sh     # 另开终端：处理一条任务后退出
+```
+
+审核台：<http://localhost:8788/>　健康检查：<http://localhost:8788/health>
+
+> API 与 worker 必须指向同一套 `ACS_DB_PATH` / `ACS_STORAGE_DIR`（脚本已统一固定到仓库根的 `data/` 与 `storage/`）。
+
+## 测试
+
+```bash
+.venv/bin/python -m pytest -q
+```
+
+## 后续（Deliverable 2–5）
+
+真实 faster-whisper ASR → 真实 Claude 高光/打包 + eval gate + 10 条样本评估集
+→ 审核台编辑闭环（起止点/字幕/标题增量重渲）→ preview/final 导出分离 + 成本台账 + Free/Beta 限额。
