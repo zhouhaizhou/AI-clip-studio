@@ -25,6 +25,11 @@ def _repo():
 @router.post("/tasks")
 def create_task(body: CreateTaskBody):
     repo = _repo()
+    cfg = load_config()
+    if cfg.beta_max_tasks > 0:
+        n = repo.conn.execute("SELECT COUNT(*) c FROM acs_tasks").fetchone()["c"]
+        if n >= cfg.beta_max_tasks:
+            raise HTTPException(429, "BETA_LIMIT")
     tid = repo.create_task(source_path=body.sourceVideoPath, title=body.title,
                            category=body.category, clip_count=body.clipCount,
                            target_durations=tuple(body.targetDurations or (30,)))
