@@ -1,9 +1,26 @@
 from app.core.schemas import Transcript
 
 
+_PUNCT = "，。！？；、,.!?;"
+
+
 def chinese_line_break(text: str, max_chars: int = 16):
     text = text.strip()
-    return [text[i:i + max_chars] for i in range(0, len(text), max_chars)] or [""]
+    if not text:
+        return [""]
+    lines = []
+    cur = ""
+    for ch in text:
+        cur += ch
+        if len(cur) >= max_chars:
+            lines.append(cur)
+            cur = ""
+        elif ch in _PUNCT and len(cur) >= 2:
+            lines.append(cur)
+            cur = ""
+    if cur:
+        lines.append(cur)
+    return lines or [""]
 
 
 def _ts(ms: int) -> str:

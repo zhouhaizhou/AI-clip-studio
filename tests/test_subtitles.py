@@ -8,6 +8,18 @@ def test_chinese_line_break():
     assert "".join(lines) == "一二三四五六七八九十一二三四五六七八"
 
 
+def test_line_break_prefers_punctuation():
+    lines = subtitles.chinese_line_break("第一点很重要，第二点也关键。", max_chars=16)
+    assert lines[0].endswith("，")
+    assert all(len(l) <= 16 for l in lines)
+
+
+def test_line_break_hard_wrap_when_no_punct():
+    lines = subtitles.chinese_line_break("一二三四五六七八九十一二三四五六七八", max_chars=8)
+    assert all(len(l) <= 8 for l in lines)
+    assert "".join(lines) == "一二三四五六七八九十一二三四五六七八"
+
+
 def test_build_clip_vtt_zeroes_timeline():
     t = Transcript(language="zh-CN", provider="mock", segments=[
         {"id": "s1", "text": "第一句", "start_ms": 10000, "end_ms": 12000},
